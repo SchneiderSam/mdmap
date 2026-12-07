@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Notes saved with Windows line endings (CRLF) show their headings, list items
+  and paragraphs as nodes again, instead of one node for the whole note, and
+  keep their line endings when the map writes to them.
+
 ## 1.5.0
 
 - *Scroll to zoom*, a new switch under the map's gear and in the plugin's

@@ -80,6 +80,10 @@ export interface MdTree {
     positionsGap: number;
     /** The map point at the center of the view where the user left the map; undefined means no view line in the file. */
     view?: XY;
+    /** The note's line break, kept when it is written back: "
+" for a note saved with Windows line endings; undefined means "
+". */
+    eol?: string;
 }
 
 export interface XY {
@@ -144,9 +148,13 @@ function trimTrailingBlanks(lines: string[]): number {
  * position), so editors keyed by id survive an external edit of the file.
  */
 export function parseMarkdown(md: string, previous?: MdTree, options: ParseOptions = {}): MdTree {
-    const lines = md.split('\n');
+    // A note with Windows line endings is read line by line like any other and written back with them.
+    const lines = md.split(/\r?\n/);
     const root: MdNode = { id: 'root', title: '', kind: 'heading', body: [], children: [] };
     const tree: MdTree = { preamble: [], baseLevel: 1, trailingBlanks: 0, defaultGap: 0, root, positions: {}, positionsGap: 1 };
+    if (md.includes('\r\n')) {
+        tree.eol = '\r\n';
+    }
     const gapCounts = new Map<number, number>();
 
     // stack of [level, node]; the virtual root sits at level 0
@@ -383,7 +391,7 @@ function adoptIds(node: MdNode, previous: MdNode): void {
 }
 
 export function serializeMarkdown(tree: MdTree): string {
-    return writeLines(tree).lines.join('\n');
+    return writeLines(tree).lines.join(tree.eol ?? '\n');
 }
 
 /** Line of each node's heading or list item in the serialized note, 0-based, by node id. */

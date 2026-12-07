@@ -1,4 +1,6 @@
 import { expect } from 'chai';
+import { readFileSync } from 'fs';
+import { join } from 'path';
 import { headingAt, idsToPaths, mapRoot, pathsToIds, markdownOf, mediaLinks, nodeLines, parseMarkdown, positionsToIds, reconcile, serializeMarkdown, MdNode, PlainNode } from '../src/md-tree';
 
 const CANAL = [
@@ -696,5 +698,36 @@ describe('md-tree heading under the cursor', () => {
     it('ignores lines that are not headings or not in the note', () => {
         expect(headingAt(tree, 1, '')).to.equal(undefined);
         expect(headingAt(tree, 3, '### Nova seção')).to.equal(undefined);
+    });
+});
+
+describe('md-tree with Windows line endings', () => {
+    const lf = readFileSync(join(__dirname, 'fixtures-story.md'), 'utf8').replace(/\r\n/g, '\n');
+    const crlf = lf.replace(/\n/g, '\r\n');
+    const titles = (node: PlainNode): string[] => [node.title, ...node.children.flatMap(titles)];
+
+    it('reads the same nodes as with Unix line endings, without a carriage return in any title', () => {
+        const expected = titles(mapRoot(parseMarkdown(lf, undefined, { listItems: true }), 'story'));
+        const actual = titles(mapRoot(parseMarkdown(crlf, undefined, { listItems: true }), 'story'));
+        expect(actual).to.deep.equal(expected);
+        expect(actual.filter(title => title.includes('\r'))).to.deep.equal([]);
+    });
+
+    it('round-trips byte for byte', () => {
+        expect(serializeMarkdown(parseMarkdown(crlf, undefined, { listItems: true }))).to.equal(crlf);
+    });
+
+    it('writes a change back with Windows line endings only', () => {
+        const tree = parseMarkdown(CANAL.replace(/\n/g, '\r\n'));
+        const root = mapRoot(tree, 'Canal');
+        const pesquisa = root.children.find(child => child.title === 'Pesquisa')!;
+        const renamed = { ...root, children: root.children.map(child => (child === pesquisa ? { ...child, title: 'Pesquisa nova' } : child)) };
+        const md = serializeMarkdown(reconcile(tree, renamed));
+        expect(md).to.include('## Pesquisa nova\r\n');
+        expect(md.replace(/\r\n/g, '')).to.not.include('\n');
+    });
+
+    it('keeps Unix line endings for a note that has them', () => {
+        expect(serializeMarkdown(parseMarkdown(CANAL))).to.not.include('\r');
     });
 });

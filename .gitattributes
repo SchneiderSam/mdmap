@@ -1,0 +1,6 @@
+# Every text file is checked out with Unix line endings, also on Windows with core.autocrlf, so the
+# fixtures the tests compare byte for byte are the same everywhere.
+* text=auto eol=lf
+*.png binary
+*.gif binary
+*.jpg binary
