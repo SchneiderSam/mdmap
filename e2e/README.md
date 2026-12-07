@@ -50,6 +50,7 @@ node e2e/colors.js     # the gear's colours on a note with 13 top-level branches
 node e2e/undo-lock.js  # the undo and redo buttons take back and bring back a rename, a dragged position and a layout, positions block included; the lock stops editing, keys, dragging and layouts, Space still collapses, it stays closed on reopening; the lock is put back
 node e2e/viewport.js   # an image opened from a node and closed, or a smaller window, leaves the map where it was; "Remember map position" off writes nothing and ignores a saved point; on, the positions block gets `view x,y` once the map stops and the map reopens there; opening it writes nothing
 node e2e/levels.js     # "Level limit" at 1 draws the centre and its branches only, without fold buttons, typed in the gear or set from the settings; 2 and 0 draw every node; search finds only drawn nodes; renaming a drawn node changes only its line; Tab on the last level adds the child to the note without drawing it; Copy as Mermaid copies the whole note; the limit is put back
+node e2e/clockwise.js # "Clockwise branches" switched on for the open map: Center root and Radial run the branches clockwise from the top in the note's order, the children of a left branch grow to the left, the note does not change; the setting is put back
 node e2e/android.js    # Obsidian for Android on an emulator (see "Android" below): the node being edited stays visible above the keyboard; a tap outside saves it
 ```
 
