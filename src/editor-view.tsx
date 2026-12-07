@@ -101,6 +101,11 @@ export default class EditorView extends ItemView {
         this.editor?.setClockwise(this.settings.clockwise);
     }
 
+    /** The map's layouts follow the "Compact layout" setting. */
+    applyCompact() {
+        this.editor?.setCompact(this.settings.compact);
+    }
+
     /** Scrolls the note open next to the map to the node's line and highlights it; null clears the highlight. */
     reveal(id: string | null) {
         const note = this.app.workspace

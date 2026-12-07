@@ -27,6 +27,7 @@ export class MdmapSettingTab extends PluginSettingTab {
             { name: t('mapWidthName'), desc: t('mapWidthDesc'), control: { type: 'slider', key: 'mapWidth', min: 20, max: 80, step: 5, displayFormat: value => `${value}%` } },
             { name: t('levelLimitName'), desc: t('levelLimitDesc'), control: { type: 'number', key: 'levelLimit', min: 0, step: 1 } },
             { name: t('clockwise'), desc: t('clockwiseDesc'), control: { type: 'toggle', key: 'clockwise' } },
+            { name: t('compact'), desc: t('compactDesc'), control: { type: 'toggle', key: 'compact' } },
             {
                 type: 'group',
                 heading: t('nodeColors'),
@@ -55,6 +56,8 @@ export class MdmapSettingTab extends PluginSettingTab {
             this.plugin.settingsActions.toggleReveal();
         } else if (key === 'scrollToZoom' && value !== settings.scrollToZoom) {
             this.plugin.settingsActions.toggleScrollToZoom();
+        } else if (key === 'compact' && value !== settings.compact) {
+            this.plugin.settingsActions.toggleCompact();
         } else if (key === 'clockwise' && value !== settings.clockwise) {
             this.plugin.settingsActions.toggleClockwise();
         } else if (key === 'levelLimit') {

@@ -64,6 +64,8 @@ export interface MapEditorHandle {
     setLevelLimit(limit: number): void;
     /** On, the top-level branches run clockwise from the top; off, the center layout balances the sides. */
     setClockwise(on: boolean): void;
+    /** On, each node sits a gap after its own parent; off, in a column per level. */
+    setCompact(on: boolean): void;
     /** The React Flow instance, for scripts that drive the view. */
     instance: ReactFlowInstance<EditorNode>;
 }
@@ -435,6 +437,8 @@ function Editor({ root: initialRoot, positions: initialPositions, widths: initia
     const levelLimit = useRef(settings.levelLimit);
     /** The "Clockwise branches" setting, which the center and radial layouts follow. */
     const clockwise = useRef(settings.clockwise);
+    /** The "Compact layout" setting. */
+    const compact = useRef(settings.compact);
     /** A node that focus() expanded the map to show; it is centered once it is measured. */
     const pendingFocus = useRef<string | null>(null);
     const [settingsOpen, setSettingsOpen] = useState(false);
@@ -450,7 +454,7 @@ function Editor({ root: initialRoot, positions: initialPositions, widths: initia
     const build = useCallback(
         (root: PlainNode): { nodes: EditorNode[]; edges: Edge[] } => {
             const shown = withinLevels(root, levelLimit.current);
-            const laid = layoutTree(shown, layoutRef.current, positionsRef.current, collapsed.current, { clockwise: clockwise.current, widths: widthsRef.current });
+            const laid = layoutTree(shown, layoutRef.current, positionsRef.current, collapsed.current, { clockwise: clockwise.current, compact: compact.current, widths: widthsRef.current });
             // The laid-out tree lacks the children of collapsed nodes; their fold buttons count them in the tree within
             // the level limit, so a node on the last level has none.
             return {
@@ -709,6 +713,10 @@ function Editor({ root: initialRoot, positions: initialPositions, widths: initia
             },
             setClockwise(on) {
                 clockwise.current = on;
+                render(rootRef.current);
+            },
+            setCompact(on) {
+                compact.current = on;
                 render(rootRef.current);
             },
             instance: flow,

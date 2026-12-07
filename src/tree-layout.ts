@@ -35,6 +35,8 @@ export interface LayoutOptions {
     clockwise?: boolean;
     /** Widths the user gave nodes, by node id; their titles wrap to them. */
     widths?: Record<string, number>;
+    /** Center and tidy tree layouts start each node a gap after its own parent, not in a column after the widest box on the level before. */
+    compact?: boolean;
 }
 
 /** The tree with each node's width from `widths` on it, for the layout to size its box; the tree itself if there are none. */
@@ -240,7 +242,7 @@ function stackHeight(branches: Branch[], heights: Map<string, number>): number {
  * nodes, the edges and the total height so the caller can centre the side on
  * the root, whose centre is at half that height.
  */
-function layoutSide(root: PlainNode, branches: Branch[], side: Side, heights: Map<string, number>): { nodes: MdFlowNode[]; edges: Edge[]; height: number } {
+function layoutSide(root: PlainNode, branches: Branch[], side: Side, heights: Map<string, number>, compact = false): { nodes: MdFlowNode[]; edges: Edge[]; height: number } {
     const height = stackHeight(branches, heights);
     const placed: Array<{ node: PlainNode; depth: number; color: string; parent: PlainNode; size: { width: number; height: number }; centerY: number }> = [];
     const columnWidth: number[] = [];
@@ -289,6 +291,22 @@ function layoutSide(root: PlainNode, branches: Branch[], side: Side, heights: Ma
         columnX[depth] = x;
         x += columnWidth[depth];
     }
+    // Compact: each node starts a gap after its own parent's box instead of after the widest box on the level before,
+    // and the gap grows only with its own siblings' fan. Subtrees keep their own bands of height, so none overlap.
+    const nodeX = new Map<string, number>();
+    if (compact) {
+        const spread = new Map<string, number>();
+        for (const { parent, centerY } of placed) {
+            const parentCenter = parent === root ? height / 2 : centerOf.get(parent.id);
+            spread.set(parent.id, Math.max(spread.get(parent.id) ?? 0, Math.abs(centerY - parentCenter)));
+        }
+        const gapAfter = (parent: PlainNode) => Math.min(GAP_X_MAX, Math.max(GAP_X, FAN_SLOPE * (spread.get(parent.id) ?? 0)));
+        const widthOf = new Map(placed.map(entry => [entry.node.id, entry.size.width]));
+        for (const { node, depth, parent } of [...placed].sort((a, b) => a.depth - b.depth)) {
+            nodeX.set(node.id, depth === 1 ? gapAfter(root) : nodeX.get(parent.id) + widthOf.get(parent.id) + gapAfter(parent));
+        }
+    }
+    const xOf = (id: string, depth: number) => (compact ? nodeX.get(id) : columnX[depth]);
 
     const nodes: MdFlowNode[] = [];
     const edges: Edge[] = [];
@@ -296,7 +314,7 @@ function layoutSide(root: PlainNode, branches: Branch[], side: Side, heights: Ma
         nodes.push({
             id: node.id,
             type: NODE_TYPE,
-            position: { x: side === 'right' ? columnX[depth] : -(columnX[depth] + size.width), y: centerY - size.height / 2 },
+            position: { x: side === 'right' ? xOf(node.id, depth) : -(xOf(node.id, depth) + size.width), y: centerY - size.height / 2 },
             data: { title: node.title, ...textData(node), kind: node.kind, preview: node.preview, media: node.media, depth, side, color },
             ...size,
         });
@@ -465,12 +483,12 @@ function layoutTidy(root: PlainNode, layout: 'center' | 'right', whole: PlainNod
     };
     const flipped = [...right.filter(branch => draggedTo(branch) === 'left'), ...left.filter(branch => draggedTo(branch) === 'right')];
     const sides = [
-        { side: 'right' as Side, laid: layoutSide(root, right.filter(branch => !flipped.includes(branch)), 'right', heights) },
-        { side: 'left' as Side, laid: layoutSide(root, left.filter(branch => !flipped.includes(branch)), 'left', heights) },
+        { side: 'right' as Side, laid: layoutSide(root, right.filter(branch => !flipped.includes(branch)), 'right', heights, options.compact) },
+        { side: 'left' as Side, laid: layoutSide(root, left.filter(branch => !flipped.includes(branch)), 'left', heights, options.compact) },
         // Each alone: its own place comes from its saved offset, only its subtree's shape from here.
         ...flipped.map(branch => {
             const side: Side = draggedTo(branch);
-            return { side, laid: layoutSide(root, [branch], side, heights) };
+            return { side, laid: layoutSide(root, [branch], side, heights, options.compact) };
         }),
     ];
 

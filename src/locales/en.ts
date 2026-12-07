@@ -24,6 +24,8 @@ export const en = {
     scrollToZoomDesc: 'The mouse wheel zooms the map instead of moving it. Two-finger scrolling on a trackpad zooms too; drag an empty part of the map to move it.',
     clockwise: 'Clockwise branches',
     clockwiseDesc: 'The branches on the center run clockwise from the top in the note\'s order, as a mind map is read. Off, the center layout balances both sides.',
+    compact: 'Compact layout',
+    compactDesc: 'Each node sits a short way from its own parent instead of in a column per level, so one wide node does not push the next level far away.',
     levelLimitName: 'Level limit',
     levelLimitDesc: 'How many levels under the center the map shows: 1 shows only the branches on the center. 0 shows every level. The note keeps them all.',
     editColorsName: 'Node colors',

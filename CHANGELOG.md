@@ -11,6 +11,10 @@
   order clockwise from the top, as a mind map is read: the first ones go down
   the right side and the rest come back up the left side. The radial layout
   then starts at the top.
+- *Compact layout*, a new switch under the map's gear and in the plugin's
+  settings, off by default. On, the center and right layouts start each node
+  a short way after its own parent instead of in a column per level, so one
+  wide node no longer pushes the next level far away.
 - A branch on the center dragged to the other side of the center now hangs
   from that side, its children growing away from the center, instead of
   keeping the side it came from.

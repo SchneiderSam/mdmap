@@ -395,3 +395,60 @@ describe('tree-layout with node widths', () => {
         });
     }
 });
+
+describe('tree-layout with the compact layout', () => {
+    const story = mapRoot(parseMarkdown(readFileSync(join(__dirname, '../e2e/fixtures/story.md'), 'utf8'), undefined, { listItems: true }), 'story');
+    const wide = mapRoot(parseMarkdown([
+        '# Talk',
+        '',
+        '## A rather long first branch title that makes a wide box',
+        '',
+        '### Short',
+        '',
+        '#### Leaf',
+        '',
+        '## B',
+        '',
+        '### Under B',
+        '',
+        '#### Under under B',
+        '',
+    ].join('\n')), 'Talk');
+    const notes: Array<[string, PlainNode]> = [['story fixture', story], ['wide branch', wide]];
+
+    for (const [name, root] of notes) {
+        for (const layout of ['center', 'right'] as Layout[]) {
+            for (const options of [{ compact: true }, { compact: true, clockwise: true }]) {
+                it(`${name}, ${layout}, ${JSON.stringify(options)}: no two node boxes overlap`, () => {
+                    expect(overlapping(boxes(layoutTree(root, layout, {}, new Set(), options).nodes))).to.deep.equal([]);
+                });
+            }
+
+            it(`${name}, ${layout}: no node sits farther from its parent than in the column layout`, () => {
+                const gap = (options: { compact?: boolean }) => {
+                    const all = new Map(boxes(layoutTree(root, layout, {}, new Set(), options).nodes).map(b => [b.id, b]));
+                    const result = new Map<string, number>();
+                    const visit = (node: PlainNode) => node.children.forEach(child => {
+                        const p = all.get(node.id)!;
+                        const c = all.get(child.id)!;
+                        result.set(child.id, c.x >= p.x ? c.x - (p.x + p.width) : p.x - (c.x + c.width));
+                        visit(child);
+                    });
+                    visit(root);
+                    return result;
+                };
+                const columns = gap({});
+                for (const [id, distance] of gap({ compact: true })) expect(distance).to.be.at.most(columns.get(id)! + 1e-6);
+            });
+        }
+    }
+
+    it('a level does not move away because a sibling branch has a wide box', () => {
+        const x = (options: { compact?: boolean }) => {
+            const all = new Map(boxes(layoutTree(wide, 'right', {}, new Set(), options).nodes).map(b => [b.id, b]));
+            const b = all.get(find(wide, 'B')!.id)!;
+            return all.get(find(wide, 'Under B')!.id)!.x - (b.x + b.width);
+        };
+        expect(x({ compact: true })).to.be.lessThan(x({}));
+    });
+});

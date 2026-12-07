@@ -15,6 +15,8 @@ export interface MdmapSettings {
     levelLimit: number;
     /** The top-level branches run clockwise from the top in document order; off, the center layout balances the sides. */
     clockwise: boolean;
+    /** Each node sits a gap after its own parent instead of in a column per level, so one wide node does not push a level away. */
+    compact: boolean;
     /** The collapsed nodes of each note, by the note's path, as title paths ("A/B" for B under A). */
     collapsed: Record<string, string[]>;
     /** The colours picked in the map's settings, for each theme. */
@@ -65,6 +67,7 @@ export const DEFAULT_SETTINGS: MdmapSettings = {
     mapWidth: 50,
     levelLimit: 0,
     clockwise: false,
+    compact: false,
     collapsed: {},
     // Replaced whole on every change, never changed in place.
     colors: { light: NO_COLORS, dark: NO_COLORS },

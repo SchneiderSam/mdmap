@@ -33,6 +33,8 @@ is no separate mind map file.
   Double-click the edge to go back to the title's own width.
 - **Clockwise branches.** Read the map clockwise from the top in the note's
   order, as mind maps are usually read, with *Clockwise branches* on.
+- **Compact layout.** Keep each node close to its own parent instead of in a
+  column per level, with *Compact layout* on.
 - **Colors.** Change the colors of the center, its text, the branches and the
   levels under each branch, separately for the light and the dark theme.
   Until you do, the map follows Obsidian's theme.
@@ -149,7 +151,7 @@ the clipboard as a Mermaid `mindmap` block.
 
 **Settings.** The gear next to the layout buttons in the map has *Show
 paragraphs*, *Show clicked node in the note*, *Remember map position*,
-*Scroll to zoom*, *Clockwise branches*, *Level limit* and the colors. *Settings →
+*Scroll to zoom*, *Clockwise branches*, *Compact layout*, *Level limit* and the colors. *Settings →
 mdmap* has them too, and two more.
 
 - **List items and paragraphs as nodes** (on by default, only in *Settings →
@@ -175,6 +177,12 @@ mdmap* has them too, and two more.
   layout then starts at the top instead of the bottom. When it is off, the
   center layout puts each branch on the side that keeps both sides closest in
   height. The open map changes at once; positions you dragged stay.
+- **Compact layout** (off by default). When it is on, the center and right
+  layouts start each node a short way after its own parent, instead of in a
+  column that begins after the widest node on the level before. One long
+  title then no longer pushes the whole next level away. The gap still grows
+  when a node's children fan out far up and down, so the lines stay easy to
+  follow. The radial layout does not change.
 - **Mind map width** (50 % by default, only in *Settings → mdmap*). The
   map's share of the window, from 20 to 80 %, when it opens next to the note.
 - **Level limit** (0 by default). How many levels under the center the map

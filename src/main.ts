@@ -47,6 +47,11 @@ export default class MdmapPlugin extends Plugin {
             void this.saveSettings();
             this.maps().forEach(view => view.applyClockwise());
         },
+        toggleCompact: () => {
+            this.settings.compact = !this.settings.compact;
+            void this.saveSettings();
+            this.maps().forEach(view => view.applyCompact());
+        },
         setColors: colors => {
             this.settings.colors = colors;
             void this.saveSettings();

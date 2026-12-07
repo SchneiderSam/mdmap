@@ -25,6 +25,7 @@ export interface SettingsActions {
     toggleScrollToZoom: () => void;
     setLevelLimit: (limit: number) => void;
     toggleClockwise: () => void;
+    toggleCompact: () => void;
     setColors: (colors: NodeColors) => void;
     toggleLock: () => void;
 }
@@ -283,6 +284,7 @@ export function SettingsPanel({ settings, actions, open, onOpenChange }: Setting
                     {toggle(t('rememberPosition'), settings.rememberPosition, actions.toggleRememberPosition)}
                     {toggle(t('scrollToZoom'), settings.scrollToZoom, actions.toggleScrollToZoom)}
                     {toggle(t('clockwise'), settings.clockwise, actions.toggleClockwise)}
+                    {toggle(t('compact'), settings.compact, actions.toggleCompact)}
                     <label className="mdmap-setting">
                         <span>{t('levelLimitName')}</span>
                         <input
