@@ -1053,6 +1053,8 @@ function Editor({ root: initialRoot, positions: initialPositions, widths: initia
                     onClickNode?.(null);
                 }}
                 nodesDraggable={!locked}
+                // The fitted map puts the outer nodes at its edge; panning there would carry a dragged node far off.
+                autoPanOnNodeDrag={false}
                 nodesConnectable={!locked}
                 onNodeDragStart={onNodeDragStart}
                 onNodeDragStop={onNodeDragStop}

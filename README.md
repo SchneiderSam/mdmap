@@ -173,7 +173,8 @@ mdmap* has them too, and two more.
   since it sends the same events; drag an empty part of the map to move it.
 - **Clockwise branches** (off by default). When it is on, the branches on the
   center follow the note's order clockwise from the top: the first ones go
-  down the right side and the rest come back up the left side. The radial
+  down the right side and the rest come back up the left side, and so do
+  the nodes under a branch on the left: the first is at the bottom. The radial
   layout then starts at the top instead of the bottom. When it is off, the
   center layout puts each branch on the side that keeps both sides closest in
   height. The open map changes at once; positions you dragged stay.

@@ -242,12 +242,13 @@ function stackHeight(branches: Branch[], heights: Map<string, number>): number {
  * nodes, the edges and the total height so the caller can centre the side on
  * the root, whose centre is at half that height.
  */
-function layoutSide(root: PlainNode, branches: Branch[], side: Side, heights: Map<string, number>, compact = false): { nodes: MdFlowNode[]; edges: Edge[]; height: number } {
+function layoutSide(root: PlainNode, branches: Branch[], side: Side, heights: Map<string, number>, options: LayoutOptions = {}): { nodes: MdFlowNode[]; edges: Edge[]; height: number } {
     const height = stackHeight(branches, heights);
     const placed: Array<{ node: PlainNode; depth: number; color: string; parent: PlainNode; size: { width: number; height: number }; centerY: number }> = [];
     const columnWidth: number[] = [];
     /** Largest vertical distance between a node at this depth and its parent. */
     const fanSpread: number[] = [];
+    const upwards = options.clockwise && side === 'left';
 
     /** Places the subtree in the block that starts at `top` and returns the node's centre y. */
     const place = (node: PlainNode, depth: number, branch: number, parent: PlainNode, top: number): number => {
@@ -258,7 +259,9 @@ function layoutSide(root: PlainNode, branches: Branch[], side: Side, heights: Ma
         if (node.children.length > 0) {
             const stacked = node.children.reduce((sum, child, index) => sum + heights.get(child.id) + (index > 0 ? GAP_Y : 0), 0);
             let y = top + (block - stacked) / 2;
-            const centers = node.children.map(child => {
+            // Read clockwise, the left side runs from the bottom up, so there the children stack in the note's order upwards.
+            const children = upwards ? [...node.children].reverse() : node.children;
+            const centers = children.map(child => {
                 const center = place(child, depth + 1, branch, node, y);
                 y += heights.get(child.id) + GAP_Y;
                 return center;
@@ -294,7 +297,7 @@ function layoutSide(root: PlainNode, branches: Branch[], side: Side, heights: Ma
     // Compact: each node starts a gap after its own parent's box instead of after the widest box on the level before,
     // and the gap grows only with its own siblings' fan. Subtrees keep their own bands of height, so none overlap.
     const nodeX = new Map<string, number>();
-    if (compact) {
+    if (options.compact) {
         const spread = new Map<string, number>();
         for (const { parent, centerY } of placed) {
             const parentCenter = parent === root ? height / 2 : centerOf.get(parent.id);
@@ -306,7 +309,7 @@ function layoutSide(root: PlainNode, branches: Branch[], side: Side, heights: Ma
             nodeX.set(node.id, depth === 1 ? gapAfter(root) : nodeX.get(parent.id) + widthOf.get(parent.id) + gapAfter(parent));
         }
     }
-    const xOf = (id: string, depth: number) => (compact ? nodeX.get(id) : columnX[depth]);
+    const xOf = (id: string, depth: number) => (options.compact ? nodeX.get(id) : columnX[depth]);
 
     const nodes: MdFlowNode[] = [];
     const edges: Edge[] = [];
@@ -483,12 +486,12 @@ function layoutTidy(root: PlainNode, layout: 'center' | 'right', whole: PlainNod
     };
     const flipped = [...right.filter(branch => draggedTo(branch) === 'left'), ...left.filter(branch => draggedTo(branch) === 'right')];
     const sides = [
-        { side: 'right' as Side, laid: layoutSide(root, right.filter(branch => !flipped.includes(branch)), 'right', heights, options.compact) },
-        { side: 'left' as Side, laid: layoutSide(root, left.filter(branch => !flipped.includes(branch)), 'left', heights, options.compact) },
+        { side: 'right' as Side, laid: layoutSide(root, right.filter(branch => !flipped.includes(branch)), 'right', heights, options) },
+        { side: 'left' as Side, laid: layoutSide(root, left.filter(branch => !flipped.includes(branch)), 'left', heights, options) },
         // Each alone: its own place comes from its saved offset, only its subtree's shape from here.
         ...flipped.map(branch => {
             const side: Side = draggedTo(branch);
-            return { side, laid: layoutSide(root, [branch], side, heights, options.compact) };
+            return { side, laid: layoutSide(root, [branch], side, heights, options) };
         }),
     ];
 

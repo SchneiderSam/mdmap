@@ -396,6 +396,28 @@ describe('tree-layout with node widths', () => {
     }
 });
 
+describe('tree-layout with clockwise branches on the left side', () => {
+    const talk = mapRoot(parseMarkdown(['# Talk', '', '## One', '- E', '- L', '- E', '- V', '- A', '', '## Two', '- E', '- L', '- E', '- V', '- A', ''].join('\n'), undefined, { listItems: true }), 'Talk');
+    const ys = (options: { clockwise?: boolean }, branch: string) => {
+        const all = new Map(boxes(layoutTree(talk, 'center', {}, new Set(), options).nodes).map(b => [b.id, b]));
+        return find(talk, branch)!.children.map(child => all.get(child.id)!.y);
+    };
+    const descending = (list: number[]) => list.every((y, index) => index === 0 || y < list[index - 1]);
+    const ascending = (list: number[]) => list.every((y, index) => index === 0 || y > list[index - 1]);
+
+    it('the children of a branch on the left stack upwards in the note order, so they read clockwise', () => {
+        expect(descending(ys({ clockwise: true }, 'Two'))).to.equal(true);
+    });
+
+    it('the children of a branch on the right still stack downwards', () => {
+        expect(ascending(ys({ clockwise: true }, 'One'))).to.equal(true);
+    });
+
+    it('without clockwise branches the left side stacks downwards as before', () => {
+        expect(ascending(ys({}, 'Two'))).to.equal(true);
+    });
+});
+
 describe('tree-layout with the compact layout', () => {
     const story = mapRoot(parseMarkdown(readFileSync(join(__dirname, '../e2e/fixtures/story.md'), 'utf8'), undefined, { listItems: true }), 'story');
     const wide = mapRoot(parseMarkdown([

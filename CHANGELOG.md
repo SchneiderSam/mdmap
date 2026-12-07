@@ -15,6 +15,10 @@
   settings, off by default. On, the center and right layouts start each node
   a short way after its own parent instead of in a column per level, so one
   wide node no longer pushes the next level far away.
+- With *Clockwise branches* on, the nodes under a branch on the left side stack
+  upwards in the note's order, so they read clockwise too.
+- Dragging a node near the edge of the map no longer pans the map and carries
+  the node far off; it lands where you drop it.
 - A branch on the center dragged to the other side of the center now hangs
   from that side, its children growing away from the center, instead of
   keeping the side it came from.
