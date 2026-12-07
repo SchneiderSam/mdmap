@@ -345,3 +345,36 @@ describe('tree-layout with clockwise branches', () => {
         expect(layoutTree(story, 'right', {}, new Set(), clockwise)).to.deep.equal(layoutTree(story, 'right'));
     });
 });
+
+describe('tree-layout with a branch dragged to the other side', () => {
+    const canal = mapRoot(parseMarkdown(CANAL), 'Canal');
+    const branchOn = (nodes: MdFlowNode[], side: string) => canal.children.find(child => nodes.find(node => node.id === child.id)!.data.side === side)!;
+
+    for (const clockwise of [false, true]) {
+        it(`${clockwise ? 'clockwise' : 'balanced'}: the branch hangs from its new side and its children grow away from the root`, () => {
+            const before = layoutTree(canal, 'center', {}, new Set(), { clockwise }).nodes;
+            const branch = branchOn(before, 'right');
+            const rootNode = before[0];
+            // Far left of the root's top-left corner.
+            const nodes = layoutTree(canal, 'center', { [branch.id]: { x: -400, y: 0 } }, new Set(), { clockwise }).nodes;
+            const all = absolute(nodes);
+            const moved = nodes.find(node => node.id === branch.id)!;
+            expect(moved.data.side).to.equal('left');
+            expect(all.get(branch.id)!.x).to.be.below(all.get(rootNode.id)!.x);
+            for (const child of branch.children) {
+                const node = nodes.find(n => n.id === child.id)!;
+                expect(node.data.side).to.equal('left');
+                expect(all.get(child.id)!.x + node.width!).to.be.at.most(all.get(branch.id)!.x);
+            }
+            expect(overlapping(boxes(nodes))).to.deep.equal([]);
+        });
+    }
+
+    it('a branch dragged along its own side keeps its side', () => {
+        const before = layoutTree(canal, 'center').nodes;
+        const branch = branchOn(before, 'right');
+        const offset = before.find(node => node.id === branch.id)!.position;
+        const nodes = layoutTree(canal, 'center', { [branch.id]: { x: offset.x + 50, y: offset.y + 80 } }).nodes;
+        expect(nodes.find(node => node.id === branch.id)!.data.side).to.equal('right');
+    });
+});

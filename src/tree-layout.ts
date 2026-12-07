@@ -274,7 +274,7 @@ export function layoutTree(
     options: LayoutOptions = {},
 ): { nodes: MdFlowNode[]; edges: Edge[] } {
     const root = withoutCollapsed(whole, collapsed);
-    const laid = layout === 'radial' ? layoutRadial(root, options) : layoutTidy(root, layout, whole, options);
+    const laid = layout === 'radial' ? layoutRadial(root, options) : layoutTidy(root, layout, whole, options, overrides);
     const absolute = new Map(laid.nodes.map(node => [node.id, node]));
     const nodes: MdFlowNode[] = [];
     const visit = (plain: PlainNode, parent?: MdFlowNode) => {
@@ -391,8 +391,12 @@ export function clockwiseSides(branches: Branch[], heights: Map<string, number>)
     return { right: branches.slice(0, best), left: branches.slice(best).reverse() };
 }
 
-/** `whole` is `root` with the children of collapsed nodes, which the sides are balanced on. */
-function layoutTidy(root: PlainNode, layout: 'center' | 'right', whole: PlainNode, options: LayoutOptions = {}): { nodes: MdFlowNode[]; edges: Edge[] } {
+/**
+ * `whole` is `root` with the children of collapsed nodes, which the sides are balanced on. A top-level branch dragged
+ * to the other side of the root (`overrides`) hangs from that side: it is laid out there on its own, so its children
+ * grow away from the root, and the other branches close the gap it left.
+ */
+function layoutTidy(root: PlainNode, layout: 'center' | 'right', whole: PlainNode, options: LayoutOptions = {}, overrides: Record<string, XY> = {}): { nodes: MdFlowNode[]; edges: Edge[] } {
     const branches: Branch[] = root.children.map((node, index) => ({ node, index }));
     const heights = new Map<string, number>();
     branches.forEach(branch => blockHeights(branch.node, 1, heights));
@@ -403,9 +407,24 @@ function layoutTidy(root: PlainNode, layout: 'center' | 'right', whole: PlainNod
     const { right, left } = layout === 'right' ? { right: branches, left: [] } : split(branches, wholeHeights);
 
     const rootSize = estimateSize(root.title, 0);
+    /** The side a saved offset puts the branch's centre on, from the root's top-left corner; undefined without one. */
+    const draggedTo = (branch: Branch): Side | undefined => {
+        const offset = overrides[branch.node.id];
+        if (!offset) {
+            return undefined;
+        }
+        const width = estimateSize(branch.node.title, 1, branch.node.preview, branch.node.media, branch.node.text).width;
+        return offset.x + width / 2 < rootSize.width / 2 ? 'left' : 'right';
+    };
+    const flipped = [...right.filter(branch => draggedTo(branch) === 'left'), ...left.filter(branch => draggedTo(branch) === 'right')];
     const sides = [
-        { side: 'right' as Side, laid: layoutSide(root, right, 'right', heights) },
-        { side: 'left' as Side, laid: layoutSide(root, left, 'left', heights) },
+        { side: 'right' as Side, laid: layoutSide(root, right.filter(branch => !flipped.includes(branch)), 'right', heights) },
+        { side: 'left' as Side, laid: layoutSide(root, left.filter(branch => !flipped.includes(branch)), 'left', heights) },
+        // Each alone: its own place comes from its saved offset, only its subtree's shape from here.
+        ...flipped.map(branch => {
+            const side: Side = draggedTo(branch);
+            return { side, laid: layoutSide(root, [branch], side, heights) };
+        }),
     ];
 
     const nodes: MdFlowNode[] = [

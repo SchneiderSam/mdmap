@@ -7,6 +7,9 @@
   order clockwise from the top, as a mind map is read: the first ones go down
   the right side and the rest come back up the left side. The radial layout
   then starts at the top.
+- A branch on the center dragged to the other side of the center now hangs
+  from that side, its children growing away from the center, instead of
+  keeping the side it came from.
 
 ## 1.5.0
 
