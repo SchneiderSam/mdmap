@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- *Clockwise branches*, a new switch under the map's gear and in the plugin's
+  settings, off by default. On, the branches on the center follow the note's
+  order clockwise from the top, as a mind map is read: the first ones go down
+  the right side and the rest come back up the left side. The radial layout
+  then starts at the top.
+
 ## 1.5.0
 
 - *Scroll to zoom*, a new switch under the map's gear and in the plugin's

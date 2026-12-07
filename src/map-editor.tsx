@@ -60,6 +60,8 @@ export interface MapEditorHandle {
     setScrollToZoom(on: boolean): void;
     /** Draws the map down to this many levels under the root; 0 draws every level. */
     setLevelLimit(limit: number): void;
+    /** On, the top-level branches run clockwise from the top; off, the center layout balances the sides. */
+    setClockwise(on: boolean): void;
     /** The React Flow instance, for scripts that drive the view. */
     instance: ReactFlowInstance<EditorNode>;
 }
@@ -395,6 +397,8 @@ function Editor({ root: initialRoot, positions: initialPositions, view: initialV
     const collapsed = useRef<ReadonlySet<string>>(new Set(initialCollapsed));
     /** The "Level limit" setting: nodes deeper than it are not drawn, searched or collapsed; the note keeps them. */
     const levelLimit = useRef(settings.levelLimit);
+    /** The "Clockwise branches" setting, which the center and radial layouts follow. */
+    const clockwise = useRef(settings.clockwise);
     /** A node that focus() expanded the map to show; it is centered once it is measured. */
     const pendingFocus = useRef<string | null>(null);
     const [settingsOpen, setSettingsOpen] = useState(false);
@@ -410,7 +414,7 @@ function Editor({ root: initialRoot, positions: initialPositions, view: initialV
     const build = useCallback(
         (root: PlainNode): { nodes: EditorNode[]; edges: Edge[] } => {
             const shown = withinLevels(root, levelLimit.current);
-            const laid = layoutTree(shown, layoutRef.current, positionsRef.current, collapsed.current);
+            const laid = layoutTree(shown, layoutRef.current, positionsRef.current, collapsed.current, { clockwise: clockwise.current });
             // The laid-out tree lacks the children of collapsed nodes; their fold buttons count them in the tree within
             // the level limit, so a node on the last level has none.
             return {
@@ -660,6 +664,10 @@ function Editor({ root: initialRoot, positions: initialPositions, view: initialV
             setScrollToZoom,
             setLevelLimit(limit) {
                 levelLimit.current = limit;
+                render(rootRef.current);
+            },
+            setClockwise(on) {
+                clockwise.current = on;
                 render(rootRef.current);
             },
             instance: flow,

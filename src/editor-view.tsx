@@ -96,6 +96,11 @@ export default class EditorView extends ItemView {
         this.editor?.setLevelLimit(this.settings.levelLimit);
     }
 
+    /** The map's top-level branches follow the "Clockwise branches" setting. */
+    applyClockwise() {
+        this.editor?.setClockwise(this.settings.clockwise);
+    }
+
     /** Scrolls the note open next to the map to the node's line and highlights it; null clears the highlight. */
     reveal(id: string | null) {
         const note = this.app.workspace

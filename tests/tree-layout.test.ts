@@ -288,3 +288,60 @@ describe('branch colours', () => {
         }
     });
 });
+
+describe('tree-layout with clockwise branches', () => {
+    const story = mapRoot(parseMarkdown(readFileSync(join(__dirname, '../e2e/fixtures/story.md'), 'utf8'), undefined, { listItems: true }), 'story');
+    const canal = mapRoot(parseMarkdown(CANAL), 'Canal');
+    const notes: Array<[string, PlainNode]> = [['story fixture', story], ['Canal', canal]];
+    const clockwise = { clockwise: true };
+
+    /** Angle of each top-level branch's centre around the root's centre, clockwise from the top, in [0, 2π). */
+    const angles = (root: PlainNode, layout: Layout) => {
+        const all = boxes(layoutTree(root, layout, {}, new Set(), clockwise).nodes);
+        const byId = new Map(all.map(b => [b.id, b]));
+        const centre = (id: string) => {
+            const b = byId.get(id)!;
+            return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+        };
+        const origin = centre(root.id);
+        return root.children.map(branch => {
+            const c = centre(branch.id);
+            const angle = Math.atan2(c.x - origin.x, origin.y - c.y);
+            return angle < 0 ? angle + 2 * Math.PI : angle;
+        });
+    };
+
+    for (const [name, root] of notes) {
+        for (const layout of ['center', 'radial'] as Layout[]) {
+            it(`${name}, ${layout}: the top-level branches follow the document order clockwise from the top`, () => {
+                const list = angles(root, layout);
+                const sorted = [...list].sort((a, b) => a - b);
+                expect(list).to.deep.equal(sorted);
+            });
+
+            it(`${name}, ${layout}: no two node boxes overlap`, () => {
+                expect(overlapping(boxes(layoutTree(root, layout, {}, new Set(), clockwise).nodes))).to.deep.equal([]);
+            });
+
+            it(`${name}, ${layout}: collapsing a branch leaves every top-level branch on its side`, () => {
+                const side = (nodes: MdFlowNode[]) => root.children.map(child => nodes.find(node => node.id === child.id)!.data.side);
+                const resting = side(layoutTree(root, layout, {}, new Set(), clockwise).nodes);
+                for (const branch of root.children.filter(child => child.children.length > 0)) {
+                    expect(side(layoutTree(root, layout, {}, new Set([branch.id]), clockwise).nodes)).to.deep.equal(resting);
+                }
+            });
+        }
+
+        it(`${name}, center: the first branches go to the right side, the rest to the left`, () => {
+            const nodes = layoutTree(root, 'center', {}, new Set(), clockwise).nodes;
+            const sides = root.children.map(child => nodes.find(node => node.id === child.id)!.data.side);
+            const firstLeft = sides.indexOf('left');
+            expect(sides[0]).to.equal('right');
+            expect(sides.slice(firstLeft === -1 ? sides.length : firstLeft).every(side => side === 'left')).to.equal(true);
+        });
+    }
+
+    it('right: the clockwise option changes nothing', () => {
+        expect(layoutTree(story, 'right', {}, new Set(), clockwise)).to.deep.equal(layoutTree(story, 'right'));
+    });
+});

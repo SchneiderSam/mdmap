@@ -8,7 +8,8 @@
  * the top-level branches go to the side that keeps both sides closest in
  * height; the "right" layout puts every branch on the right. The "radial"
  * layout gives every leaf an angle sized to its box and pushes each ring out
- * until no two boxes overlap.
+ * until no two boxes overlap. With the clockwise option, the center and radial
+ * layouts run the top-level branches clockwise from the top in document order.
  *
  * Every node except the root is a React Flow child of its parent (`parentId`):
  * its position is an offset from the parent's top-left corner, so the whole
@@ -27,6 +28,12 @@ export const NODE_TYPE = 'md';
 
 export type Layout = 'center' | 'right' | 'radial';
 export type Side = 'left' | 'right';
+
+/** How the layouts place the top-level branches. */
+export interface LayoutOptions {
+    /** Top-level branches run clockwise from the top in document order, as a mind map is read; off, the center layout balances the sides. */
+    clockwise?: boolean;
+}
 
 /** The palette colour of the top-level branch at `index`: the one picked for it, or else the theme's (`src/styles.css`). */
 const paletteColor = (index: number) => `var(--mdmap-color-${(index % PALETTE_SIZE) + 1})`;
@@ -264,9 +271,10 @@ export function layoutTree(
     layout: Layout = 'center',
     overrides: Record<string, XY> = {},
     collapsed: ReadonlySet<string> = new Set(),
+    options: LayoutOptions = {},
 ): { nodes: MdFlowNode[]; edges: Edge[] } {
     const root = withoutCollapsed(whole, collapsed);
-    const laid = layout === 'radial' ? layoutRadial(root) : layoutTidy(root, layout, whole);
+    const laid = layout === 'radial' ? layoutRadial(root, options) : layoutTidy(root, layout, whole, options);
     const absolute = new Map(laid.nodes.map(node => [node.id, node]));
     const nodes: MdFlowNode[] = [];
     const visit = (plain: PlainNode, parent?: MdFlowNode) => {
@@ -365,15 +373,34 @@ export function balanceSides(branches: Branch[], heights: Map<string, number>): 
     return { right: right.sort(byIndex).map(item => item.branch), left: left.sort(byIndex).map(item => item.branch) };
 }
 
+/**
+ * Splits the top-level branches between the two sides in document order, so they read clockwise from the top: the
+ * first ones go down the right side, the rest come back up the left side, which therefore lists them last first. The
+ * split keeps the sides' heights as close as possible; on a tie, the right side takes more.
+ */
+export function clockwiseSides(branches: Branch[], heights: Map<string, number>): { right: Branch[]; left: Branch[] } {
+    let best = 0;
+    let bestDiff = Infinity;
+    for (let count = 0; count <= branches.length; count++) {
+        const diff = Math.abs(stackHeight(branches.slice(0, count), heights) - stackHeight(branches.slice(count), heights));
+        if (diff <= bestDiff) {
+            best = count;
+            bestDiff = diff;
+        }
+    }
+    return { right: branches.slice(0, best), left: branches.slice(best).reverse() };
+}
+
 /** `whole` is `root` with the children of collapsed nodes, which the sides are balanced on. */
-function layoutTidy(root: PlainNode, layout: 'center' | 'right', whole: PlainNode): { nodes: MdFlowNode[]; edges: Edge[] } {
+function layoutTidy(root: PlainNode, layout: 'center' | 'right', whole: PlainNode, options: LayoutOptions = {}): { nodes: MdFlowNode[]; edges: Edge[] } {
     const branches: Branch[] = root.children.map((node, index) => ({ node, index }));
     const heights = new Map<string, number>();
     branches.forEach(branch => blockHeights(branch.node, 1, heights));
     // Balanced on the whole tree, so collapsing a branch does not send branches to the other side.
     const wholeHeights = new Map<string, number>();
     whole.children.forEach(node => blockHeights(node, 1, wholeHeights));
-    const { right, left } = layout === 'right' ? { right: branches, left: [] } : balanceSides(branches, wholeHeights);
+    const split = options.clockwise ? clockwiseSides : balanceSides;
+    const { right, left } = layout === 'right' ? { right: branches, left: [] } : split(branches, wholeHeights);
 
     const rootSize = estimateSize(root.title, 0);
     const sides = [
@@ -412,7 +439,7 @@ const RADIAL_GAP = 16;
  * that sector. Each ring is pushed out until it clears the previous ring and
  * no two of its boxes overlap.
  */
-function layoutRadial(root: PlainNode): { nodes: MdFlowNode[]; edges: Edge[] } {
+function layoutRadial(root: PlainNode, options: LayoutOptions = {}): { nodes: MdFlowNode[]; edges: Edge[] } {
     interface Item { node: PlainNode; depth: number; color: string; parent?: PlainNode; size: { width: number; height: number }; angle: number }
     const items = new Map<string, Item>();
     /** `branch` is the position of the top-level branch the node belongs to. */
@@ -450,7 +477,8 @@ function layoutRadial(root: PlainNode): { nodes: MdFlowNode[]; edges: Edge[] } {
     };
     for (let round = 0; round < 4; round++) {
         weigh(root);
-        assign(root, -Math.PI / 2 - Math.PI, 2 * Math.PI);
+        // Angles grow clockwise on screen; -π/2 is the top. Without the clockwise option the first branch starts at the bottom.
+        assign(root, options.clockwise ? -Math.PI / 2 : -Math.PI / 2 - Math.PI, 2 * Math.PI);
     }
 
     const byDepth: Item[][] = [];

@@ -28,6 +28,8 @@ is no separate mind map file.
   the note collapses the node. The map remembers each note's collapsed nodes.
 - **Level limit.** Show the map only down to the level you choose, from the
   gear or the plugin's settings. The note keeps every node.
+- **Clockwise branches.** Read the map clockwise from the top in the note's
+  order, as mind maps are usually read, with *Clockwise branches* on.
 - **Colors.** Change the colors of the center, its text, the branches and the
   levels under each branch, separately for the light and the dark theme.
   Until you do, the map follows Obsidian's theme.
@@ -144,7 +146,7 @@ the clipboard as a Mermaid `mindmap` block.
 
 **Settings.** The gear next to the layout buttons in the map has *Show
 paragraphs*, *Show clicked node in the note*, *Remember map position*,
-*Scroll to zoom*, *Level limit* and the colors. *Settings →
+*Scroll to zoom*, *Clockwise branches*, *Level limit* and the colors. *Settings →
 mdmap* has them too, and two more.
 
 - **List items and paragraphs as nodes** (on by default, only in *Settings →
@@ -164,6 +166,12 @@ mdmap* has them too, and two more.
 - **Scroll to zoom** (off by default). When it is on, the mouse wheel zooms
   the map instead of moving it. Two-finger scrolling on a trackpad zooms too,
   since it sends the same events; drag an empty part of the map to move it.
+- **Clockwise branches** (off by default). When it is on, the branches on the
+  center follow the note's order clockwise from the top: the first ones go
+  down the right side and the rest come back up the left side. The radial
+  layout then starts at the top instead of the bottom. When it is off, the
+  center layout puts each branch on the side that keeps both sides closest in
+  height. The open map changes at once; positions you dragged stay.
 - **Mind map width** (50 % by default, only in *Settings → mdmap*). The
   map's share of the window, from 20 to 80 %, when it opens next to the note.
 - **Level limit** (0 by default). How many levels under the center the map

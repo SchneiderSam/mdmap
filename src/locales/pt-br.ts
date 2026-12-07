@@ -23,6 +23,8 @@ export const ptBR: Strings = {
     showParagraphsDesc: 'Os parágrafos sob um título viram nós; desligado, o texto fica no título. Precisa de itens de lista e parágrafos como nós.',
     rememberPositionDesc: 'O mapa guarda onde você parou num comentário no fim da nota e abre ali de novo.',
     scrollToZoomDesc: 'A roda do mouse dá zoom no mapa em vez de movê-lo. Os dois dedos no trackpad também dão zoom; arraste uma parte vazia do mapa para movê-lo.',
+    clockwise: 'Ramos em sentido horário',
+    clockwiseDesc: 'Os ramos ligados ao centro seguem em sentido horário a partir do topo, na ordem da nota, como se lê um mapa mental. Desligado, o layout centralizado equilibra os dois lados.',
     levelLimitName: 'Limite de níveis',
     levelLimitDesc: 'Quantos níveis abaixo do centro o mapa mostra: 1 mostra só os ramos ligados ao centro. 0 mostra todos os níveis. A nota continua com todos.',
     editColorsName: 'Cores dos nós',

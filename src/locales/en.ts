@@ -22,6 +22,8 @@ export const en = {
     showParagraphsDesc: 'Paragraphs under a heading are nodes; off, their text stays in the heading. Needs list items and paragraphs as nodes.',
     rememberPositionDesc: 'The map saves where you left it in a comment at the end of the note, and opens there again.',
     scrollToZoomDesc: 'The mouse wheel zooms the map instead of moving it. Two-finger scrolling on a trackpad zooms too; drag an empty part of the map to move it.',
+    clockwise: 'Clockwise branches',
+    clockwiseDesc: 'The branches on the center run clockwise from the top in the note\'s order, as a mind map is read. Off, the center layout balances both sides.',
     levelLimitName: 'Level limit',
     levelLimitDesc: 'How many levels under the center the map shows: 1 shows only the branches on the center. 0 shows every level. The note keeps them all.',
     editColorsName: 'Node colors',
