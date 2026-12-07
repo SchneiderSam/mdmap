@@ -7,14 +7,21 @@ after every step.
 ## Setup
 
 ```sh
-e2e/setup.sh
+node e2e/setup.js
 ```
 
 This creates `test-vault/` from `e2e/fixtures/`, builds the plugin into the
 vault, and launches a second Obsidian with its own profile
-(`test-vault/.obsidian-profile`) and the debugging port 9333. Your own
-Obsidian keeps running. Override the port with `MDMAP_CDP_PORT` and the
-profile with `MDMAP_OBSIDIAN_PROFILE`.
+(`test-vault/.obsidian-profile`) and the debugging port 9333, on macOS,
+Windows and Linux. Your own Obsidian keeps running. Override the port with
+`MDMAP_CDP_PORT`, the profile with `MDMAP_OBSIDIAN_PROFILE`, and the Obsidian
+executable with `MDMAP_OBSIDIAN_BIN` (by default
+`/Applications/Obsidian.app/Contents/MacOS/Obsidian`,
+`%LOCALAPPDATA%\Programs\Obsidian\Obsidian.exe` or `obsidian`).
+`e2e/setup.sh` still works and runs the same script.
+
+Some scenarios press macOS shortcuts (Cmd); on Windows and Linux run the ones
+that use `Control` there, such as `steps.js`, or adapt the shortcut first.
 
 On the first launch Obsidian asks whether to trust the vault's plugins:
 
