@@ -20,8 +20,9 @@ executable with `MDMAP_OBSIDIAN_BIN` (by default
 `%LOCALAPPDATA%\Programs\Obsidian\Obsidian.exe` or `obsidian`).
 `e2e/setup.sh` still works and runs the same script.
 
-Some scenarios press macOS shortcuts (Cmd); on Windows and Linux run the ones
-that use `Control` there, such as `steps.js`, or adapt the shortcut first.
+Some scenarios press macOS shortcuts (Cmd) and may fail on Windows and Linux
+until they pick the shortcut by platform, as `editing.js` and `search.js` do.
+`steps.js` passes on Windows.
 
 On the first launch Obsidian asks whether to trust the vault's plugins:
 
