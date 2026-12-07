@@ -15,7 +15,9 @@ npm run dev       # runs the build again after every change
 
 ## Before you open a pull request
 
-- Run `npx tsc --noEmit -p .` and `npm test`. Both must pass.
+- Run `npm run check`: types, unit tests and the build. It must pass. The
+  same check runs on GitHub for every push and pull request, on Linux and on
+  Windows.
 - If the change shows in the map, test it in a real Obsidian.
   [e2e/README.md](e2e/README.md) explains how to run the tests on the desktop
   and on Android.
