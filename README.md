@@ -28,6 +28,9 @@ is no separate mind map file.
   the note collapses the node. The map remembers each note's collapsed nodes.
 - **Level limit.** Show the map only down to the level you choose, from the
   gear or the plugin's settings. The note keeps every node.
+- **Node widths.** Drag a node's outer edge to make it narrower or wider; its
+  title wraps to the width, which the note keeps in its positions block.
+  Double-click the edge to go back to the title's own width.
 - **Clockwise branches.** Read the map clockwise from the top in the note's
   order, as mind maps are usually read, with *Clockwise branches* on.
 - **Colors.** Change the colors of the center, its text, the branches and the

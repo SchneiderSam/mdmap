@@ -378,3 +378,20 @@ describe('tree-layout with a branch dragged to the other side', () => {
         expect(nodes.find(node => node.id === branch.id)!.data.side).to.equal('right');
     });
 });
+
+describe('tree-layout with node widths', () => {
+    const long = mapRoot(parseMarkdown('# Talk\n\n## A rather long heading that would make a very wide node\n\n## Short\n'), 'Talk');
+    const branch = long.children[0];
+
+    for (const layout of LAYOUTS) {
+        it(`${layout}: a node with a width is that wide, taller for its wrapped title, and no boxes overlap`, () => {
+            const free = layoutTree(long, layout).nodes.find(n => n.id === branch.id)!;
+            const nodes = layoutTree(long, layout, {}, new Set(), { widths: { [branch.id]: 120 } }).nodes;
+            const narrow = nodes.find(n => n.id === branch.id)!;
+            expect(free.width).to.be.greaterThan(120);
+            expect(narrow.width).to.equal(120);
+            expect(narrow.height).to.be.greaterThan(free.height!);
+            expect(overlapping(boxes(nodes))).to.deep.equal([]);
+        });
+    }
+});

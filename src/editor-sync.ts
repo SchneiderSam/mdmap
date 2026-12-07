@@ -8,7 +8,7 @@
  */
 
 import { App, EventRef, TFile } from 'obsidian';
-import { MdTree, ParseOptions, PlainNode, XY, headingAt, mapRoot, markdownOf, nodeLines, parseMarkdown, positionsToIds, reconcile, serializeMarkdown } from './md-tree';
+import { MdTree, ParseOptions, PlainNode, XY, headingAt, mapRoot, markdownOf, nodeLines, parseMarkdown, positionsToIds, reconcile, serializeMarkdown, widthsToIds } from './md-tree';
 
 export class EditorSync {
     private tree: MdTree;
@@ -43,6 +43,11 @@ export class EditorSync {
     /** The file's saved positions, keyed by node id of the current root. */
     positions(): Record<string, XY> {
         return positionsToIds(this.root(), this.tree.positions);
+    }
+
+    /** The file's saved node widths, keyed by node id of the current root. */
+    widths(): Record<string, number> {
+        return widthsToIds(this.root(), this.tree.widths);
     }
 
     /** The map point the file saved at the center of the view, if any. */
@@ -84,8 +89,8 @@ export class EditorSync {
     }
 
     /** Returns true when the file was written. */
-    async commit(editorRoot: PlainNode, source: string, positions?: Record<string, XY>): Promise<boolean> {
-        return this.write(reconcile(this.tree, editorRoot, positions), source);
+    async commit(editorRoot: PlainNode, source: string, positions?: Record<string, XY>, widths?: Record<string, number>): Promise<boolean> {
+        return this.write(reconcile(this.tree, editorRoot, positions, widths), source);
     }
 
     /** Saves the map point at the center of the view; returns true when the file was written. */

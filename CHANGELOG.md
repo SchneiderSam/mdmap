@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Node widths: drag a node's outer edge, the one away from its parent, to make
+  it narrower or wider. Its title wraps to the width and the box grows taller;
+  the note keeps the width after the node's position in the positions block,
+  as `Path: width 220`. Undo takes it back; a double-click on the edge drops it.
 - *Clockwise branches*, a new switch under the map's gear and in the plugin's
   settings, off by default. On, the branches on the center follow the note's
   order clockwise from the top, as a mind map is read: the first ones go down

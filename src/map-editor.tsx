@@ -21,9 +21,11 @@ import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent } from 'react';
 import {
     Background,
     Handle,
+    NodeResizeControl,
     Panel,
     Position,
     ReactFlow,
+    ResizeControlVariant,
     ReactFlowProvider,
     useEdgesState,
     useNodesInitialized,
@@ -33,7 +35,7 @@ import {
 } from '@xyflow/react';
 import type { Edge, Node, NodeProps, OnConnectEnd, OnMoveEnd, OnNodeDrag, OnSelectionChangeFunc, ReactFlowInstance, Viewport } from '@xyflow/react';
 import { PlainNode, XY } from './md-tree';
-import { Facing, Layout, MdNodeData, NODE_TYPE, layoutTree } from './tree-layout';
+import { Facing, Layout, MAX_NODE_WIDTH, MIN_NODE_WIDTH, MdNodeData, NODE_TYPE, layoutTree } from './tree-layout';
 import { t } from './i18n';
 import { MdmapSettings } from './settings';
 import { SettingsActions, SettingsPanel, iconRef } from './settings-panel';
@@ -45,8 +47,8 @@ export interface ResolvedMedia {
 }
 
 export interface MapEditorHandle {
-    /** Shows a tree read from the file, with the file's saved positions; `resetHistory` drops undo and redo. */
-    reload(root: PlainNode, positions?: Record<string, XY>, resetHistory?: boolean): void;
+    /** Shows a tree read from the file, with the file's saved positions and widths; `resetHistory` drops undo and redo. */
+    reload(root: PlainNode, positions?: Record<string, XY>, resetHistory?: boolean, widths?: Record<string, number>): void;
     /** Recomputes every position in the given layout and forgets the saved ones. */
     organize(layout: Layout): void;
     fit(): Promise<boolean>;
@@ -70,11 +72,13 @@ interface MapEditorProps {
     root: PlainNode;
     /** Saved positions by node id. */
     positions?: Record<string, XY>;
+    /** Widths the user gave nodes, by node id. */
+    widths?: Record<string, number>;
     /** The map point to put at the center of the view when the map opens; undefined fits the whole map. */
     view?: XY;
     /** The map point at the center of the view, each time the map stops moving after it opened. */
     onViewChange?: (view: XY) => void;
-    onChange: (root: PlainNode, source: string, positions: Record<string, XY>) => void;
+    onChange: (root: PlainNode, source: string, positions: Record<string, XY>, widths: Record<string, number>) => void;
     onReady: (handle: MapEditorHandle) => void;
     /** Turns an embed link into something the node can show; null hides it. */
     resolveMedia?: (link: string) => ResolvedMedia | null;
@@ -112,6 +116,10 @@ interface EditorNodeData extends MdNodeData {
     /** A node other than the root with children: whether they are hidden, and how many nodes that hides. */
     fold?: { collapsed: boolean; hidden: number };
     onToggle(id: string): void;
+    /** The user gave the node a width; its title wraps to it. */
+    fixedWidth?: boolean;
+    /** The width dragged at the node's outer edge; undefined, from a double-click there, goes back to the title's own width. */
+    onResize?(id: string, width: number | undefined): void;
 }
 
 type EditorNode = Node<EditorNodeData, typeof NODE_TYPE>;
@@ -120,6 +128,7 @@ type EditorNode = Node<EditorNodeData, typeof NODE_TYPE>;
 interface Snapshot {
     root: PlainNode;
     positions: Record<string, XY>;
+    widths: Record<string, number>;
     layout: Layout;
 }
 
@@ -236,6 +245,7 @@ function MdNode({ id, data, selected }: NodeProps<EditorNode>) {
         selected ? 'mdmap-selected' : '',
         data.matched ? 'mdmap-match' : '',
         data.editing ? 'mdmap-editing' : '',
+        data.fixedWidth ? 'mdmap-fixed-width' : '',
     ].join(' ');
     const style = data.color ? ({ '--mdmap-branch': data.color } as CSSProperties) : undefined;
     // A source and a target handle on every side; each edge picks the pair that faces the other node. Only the grip starts a connection.
@@ -328,6 +338,28 @@ function MdNode({ id, data, selected }: NodeProps<EditorNode>) {
                 </span>
             )}
         </div>
+        {data.onResize && data.depth > 0 && !data.editing && (
+            // The node's outer edge, away from its parent: dragged, it sets the node's width; a double-click there drops it.
+            // A click on the edge does not start editing the node, which would take the edge away before a double-click.
+            <span
+                className="mdmap-resize-wrap"
+                onClick={e => e.stopPropagation()}
+                onDoubleClick={e => {
+                    e.stopPropagation();
+                    data.onResize(id, undefined);
+                }}
+            >
+                <NodeResizeControl
+                    className="mdmap-resize nodrag"
+                    variant={ResizeControlVariant.Line}
+                    position={data.side === 'left' ? 'left' : 'right'}
+                    minWidth={MIN_NODE_WIDTH}
+                    maxWidth={MAX_NODE_WIDTH}
+                    onResizeStart={event => (event.sourceEvent?.target as HTMLElement | null)?.closest('.react-flow__node')?.classList.add('mdmap-resizing')}
+                    onResizeEnd={(_, params) => data.onResize(id, params.width)}
+                />
+            </span>
+        )}
         {data.onCopy && !data.editing && (
             // Shown on hover and on the selected node; `nodrag` keeps a press on it from dragging the node.
             <button
@@ -368,16 +400,20 @@ const ORGANIZERS: Array<{ layout: Layout; label: string; icon: string }> = [
     { layout: 'radial', label: t('radial'), icon: 'orbit' },
 ];
 
-function Editor({ root: initialRoot, positions: initialPositions, view: initialView, onViewChange, onChange, onReady, resolveMedia, renderText, onOpenMedia, onClickNode, onCopyNode, collapsed: initialCollapsed, onCollapse, settings, settingsActions }: MapEditorProps) {
+function Editor({ root: initialRoot, positions: initialPositions, widths: initialWidths, view: initialView, onViewChange, onChange, onReady, resolveMedia, renderText, onOpenMedia, onClickNode, onCopyNode, collapsed: initialCollapsed, onCollapse, settings, settingsActions }: MapEditorProps) {
     const flow = useReactFlow<EditorNode>();
     const rootRef = useRef(initialRoot);
     const positionsRef = useRef<Record<string, XY>>(initialPositions ?? {});
+    const widthsRef = useRef<Record<string, number>>(initialWidths ?? {});
     const layoutRef = useRef<Layout>('center');
     const past = useRef<Snapshot[]>([]);
     const future = useRef<Snapshot[]>([]);
     /** Whether the undo and redo buttons have something to do. */
     const [history, setHistory] = useState({ undo: false, redo: false });
     const [locked, setLocked] = useState(settings.locked);
+    /** The lock for callbacks made once, such as a node's resize. */
+    const lockedRef = useRef(locked);
+    lockedRef.current = locked;
     const [scrollToZoom, setScrollToZoom] = useState(settings.scrollToZoom);
     const selectedId = useRef<string | null>(null);
     const [nodes, setNodes, onNodesChange] = useNodesState<EditorNode>([]);
@@ -414,7 +450,7 @@ function Editor({ root: initialRoot, positions: initialPositions, view: initialV
     const build = useCallback(
         (root: PlainNode): { nodes: EditorNode[]; edges: Edge[] } => {
             const shown = withinLevels(root, levelLimit.current);
-            const laid = layoutTree(shown, layoutRef.current, positionsRef.current, collapsed.current, { clockwise: clockwise.current });
+            const laid = layoutTree(shown, layoutRef.current, positionsRef.current, collapsed.current, { clockwise: clockwise.current, widths: widthsRef.current });
             // The laid-out tree lacks the children of collapsed nodes; their fold buttons count them in the tree within
             // the level limit, so a node on the last level has none.
             return {
@@ -435,6 +471,8 @@ function Editor({ root: initialRoot, positions: initialPositions, view: initialV
                             onCopy: onCopyNode,
                             fold: node.data.depth > 0 && full && full.children.length > 0 ? { collapsed: folded, hidden: folded ? countDescendants(full) : 0 } : undefined,
                             onToggle: toggle,
+                            fixedWidth: widthsRef.current[node.id] !== undefined,
+                            onResize: (id: string, width: number | undefined) => resizeRef.current?.(id, width),
                             resolved: (node.data.media ?? [])
                                 .map(link => ({ link, resolved: resolveMedia?.(link) ?? null }))
                                 .filter(item => item.resolved !== null)
@@ -550,7 +588,7 @@ function Editor({ root: initialRoot, positions: initialPositions, view: initialV
 
     /** Saves the map as it is now for undo, before a change; the changes undone before it can no longer be redone. */
     const remember = useCallback(() => {
-        past.current.push({ root: rootRef.current, positions: positionsRef.current, layout: layoutRef.current });
+        past.current.push({ root: rootRef.current, positions: positionsRef.current, widths: widthsRef.current, layout: layoutRef.current });
         future.current = [];
         setHistory({ undo: true, redo: false });
     }, []);
@@ -608,7 +646,7 @@ function Editor({ root: initialRoot, positions: initialPositions, view: initialV
     const handleRef = useRef<MapEditorHandle | null>(null);
     useEffect(() => {
         handleRef.current = {
-            reload(root, positions, resetHistory) {
+            reload(root, positions, resetHistory, widths) {
                 if (resetHistory) {
                     past.current = [];
                     future.current = [];
@@ -617,6 +655,9 @@ function Editor({ root: initialRoot, positions: initialPositions, view: initialV
                 rootRef.current = root;
                 if (positions) {
                     positionsRef.current = positions;
+                }
+                if (widths) {
+                    widthsRef.current = widths;
                 }
                 render(root);
             },
@@ -627,7 +668,7 @@ function Editor({ root: initialRoot, positions: initialPositions, view: initialV
                 const built = build(rootRef.current);
                 setEdges(built.edges);
                 glide(built.nodes);
-                onChange(rootRef.current, `organize:${layout}`, {});
+                onChange(rootRef.current, `organize:${layout}`, {}, widthsRef.current);
             },
             fit() {
                 return flow.fitView({ padding: FIT_PADDING, maxZoom: FIT_MAX_ZOOM });
@@ -693,10 +734,32 @@ function Editor({ root: initialRoot, positions: initialPositions, view: initialV
             remember();
             rootRef.current = next;
             render(next);
-            onChange(next, source, positionsRef.current);
+            onChange(next, source, positionsRef.current, widthsRef.current);
         },
         [render, onChange, remember],
     );
+
+    /** A width dragged at a node's edge, or undefined to drop it: kept for undo, laid out and written to the note. */
+    const resizeRef = useRef<(id: string, width: number | undefined) => void>();
+    resizeRef.current = (id, width) => {
+        if (lockedRef.current) {
+            render(rootRef.current);
+            return;
+        }
+        const next = { ...widthsRef.current };
+        if (width === undefined) {
+            if (!(id in next)) {
+                return;
+            }
+            delete next[id];
+        } else {
+            next[id] = Math.round(Math.min(MAX_NODE_WIDTH, Math.max(MIN_NODE_WIDTH, width)));
+        }
+        remember();
+        widthsRef.current = next;
+        render(rootRef.current);
+        onChange(rootRef.current, 'width', positionsRef.current, next);
+    };
 
     /** Undo takes the map back from `past` and keeps it as it is now in `future`; redo the other way round. */
     const restore = useCallback(
@@ -705,13 +768,14 @@ function Editor({ root: initialRoot, positions: initialPositions, view: initialV
             if (!target) {
                 return;
             }
-            to.push({ root: rootRef.current, positions: positionsRef.current, layout: layoutRef.current });
+            to.push({ root: rootRef.current, positions: positionsRef.current, widths: widthsRef.current, layout: layoutRef.current });
             setHistory({ undo: past.current.length > 0, redo: future.current.length > 0 });
             rootRef.current = target.root;
             positionsRef.current = target.positions;
+            widthsRef.current = target.widths;
             layoutRef.current = target.layout;
             render(target.root);
-            onChange(target.root, source, target.positions);
+            onChange(target.root, source, target.positions, target.widths);
         },
         [render, onChange],
     );
@@ -830,7 +894,7 @@ function Editor({ root: initialRoot, positions: initialPositions, view: initialV
                 remember();
                 positionsRef.current = { ...positionsRef.current, [node.id]: { ...node.position } };
                 render(rootRef.current);
-                onChange(rootRef.current, 'position', positionsRef.current);
+                onChange(rootRef.current, 'position', positionsRef.current, widthsRef.current);
             } else {
                 render(rootRef.current);
             }

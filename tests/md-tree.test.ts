@@ -698,3 +698,30 @@ describe('md-tree heading under the cursor', () => {
         expect(headingAt(tree, 3, '### Nova seção')).to.equal(undefined);
     });
 });
+
+describe('md-tree node widths', () => {
+    const block = (...lines: string[]) => CANAL + ['', '%% mindmap-positions', ...lines, '%%'].join('\n');
+
+    it('reads a width after a position and a width alone, and writes them back byte for byte', () => {
+        const md = block('Pesquisa: 120,-40 width 220', 'Roteiro: width 180');
+        const tree = parseMarkdown(md);
+        expect(tree.positions).to.deep.equal({ Pesquisa: { x: 120, y: -40 } });
+        expect(tree.widths).to.deep.equal({ Pesquisa: 220, Roteiro: 180 });
+        expect(serializeMarkdown(tree)).to.equal(md);
+    });
+
+    it('keeps a width when the node is renamed in the map, and drops it with the node', () => {
+        const tree = parseMarkdown(block('Pesquisa: width 220'));
+        const root = mapRoot(tree, 'Canal');
+        const pesquisa = find(root, 'Pesquisa')!;
+        const renamed = { ...root, children: root.children.map(c => (c.id === pesquisa.id ? { ...c, title: 'Busca' } : c)) };
+        expect(reconcile(tree, renamed, {}, { [pesquisa.id]: 219.6 }).widths).to.deep.equal({ Busca: 220 });
+        const without = { ...root, children: root.children.filter(c => c.id !== pesquisa.id) };
+        expect(reconcile(tree, without, {}, { [pesquisa.id]: 220 }).widths).to.deep.equal({});
+    });
+
+    it('writes no block when no node has a position or a width', () => {
+        const tree = parseMarkdown(block('Pesquisa: width 220'));
+        expect(serializeMarkdown({ ...tree, widths: {} })).to.not.include('mindmap-positions');
+    });
+});

@@ -33,6 +33,17 @@ export type Side = 'left' | 'right';
 export interface LayoutOptions {
     /** Top-level branches run clockwise from the top in document order, as a mind map is read; off, the center layout balances the sides. */
     clockwise?: boolean;
+    /** Widths the user gave nodes, by node id; their titles wrap to them. */
+    widths?: Record<string, number>;
+}
+
+/** The tree with each node's width from `widths` on it, for the layout to size its box; the tree itself if there are none. */
+function withWidths(node: PlainNode, widths: Record<string, number> = {}): PlainNode {
+    if (Object.keys(widths).length === 0) {
+        return node;
+    }
+    const visit = (n: PlainNode): PlainNode => ({ ...n, width: widths[n.id], children: n.children.map(visit) });
+    return visit(node);
 }
 
 /** The palette colour of the top-level branch at `index`: the one picked for it, or else the theme's (`src/styles.css`). */
@@ -83,6 +94,11 @@ const PADDING_X = 24;
 /** Left and right border of a node box, 2 px each. */
 const BORDER_X = 4;
 const NODE_HEIGHT = 36;
+/** Line height of a node's title (`.mdmap-node` in `src/styles.css`), for each line a wrapped title adds. */
+const TITLE_LINE_HEIGHT = 22;
+/** Narrowest and widest a node can be made in the map. */
+export const MIN_NODE_WIDTH = 60;
+export const MAX_NODE_WIDTH = 800;
 const PREVIEW_HEIGHT = 14;
 const PREVIEW_CHAR_WIDTH = 6.5;
 export const THUMB_WIDTH = 160;
@@ -105,12 +121,12 @@ export const GAP_Y = 16;
 
 /** Paragraph text, its source and the number of lines its block shows. */
 function textData(node: PlainNode): Pick<MdNodeData, 'text' | 'source' | 'textLines'> {
-    return node.text === undefined ? {} : { text: node.text, source: node.source, textLines: paragraphLines(node.text) };
+    return node.text === undefined ? {} : { text: node.text, source: node.source, textLines: paragraphLines(node.text, node.width) };
 }
 
-/** Wrapped lines a paragraph's text takes in its block. */
-export function paragraphLines(text: string): number {
-    const perLine = Math.floor((PARAGRAPH_WIDTH - PADDING_X - 2) / PARAGRAPH_CHAR_WIDTH);
+/** Wrapped lines a paragraph's text takes in its block, `width` wide. */
+export function paragraphLines(text: string, width = PARAGRAPH_WIDTH): number {
+    const perLine = Math.max(1, Math.floor((width - PADDING_X - 2) / PARAGRAPH_CHAR_WIDTH));
     return text.split('\n').reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / perLine)), 0);
 }
 
@@ -128,11 +144,41 @@ function labelWidth(label: string, weight: number, size = 14, charWidth = CHAR_W
     return measureContext.measureText(label).width;
 }
 
-/** Estimated box size before the node is measured: the whole title on one line, or a paragraph's whole text. */
-export function estimateSize(title: string, depth: number, preview?: string, media?: string[], text?: string): { width: number; height: number } {
+/** Lines the title takes wrapped at word breaks to `width` pixels of text, as the browser wraps it; a word wider than that breaks anywhere. */
+export function titleLines(title: string, width: number): number {
+    const space = labelWidth(' ', 400);
+    let lines = 1;
+    let used = 0;
+    for (const word of title.split(/\s+/).filter(Boolean)) {
+        const wide = labelWidth(word, 400);
+        if (used > 0 && used + space + wide <= width) {
+            used += space + wide;
+            continue;
+        }
+        if (used > 0) {
+            lines++;
+        }
+        const extra = Math.max(0, Math.ceil(wide / width) - 1);
+        lines += extra;
+        used = wide - extra * width;
+    }
+    return lines;
+}
+
+/**
+ * Estimated box size before the node is measured: the whole title on one line, or a paragraph's whole text. With a
+ * `width` the user gave the node, the box is that wide and the title or text wraps to it.
+ */
+export function estimateSize(title: string, depth: number, preview?: string, media?: string[], text?: string, width?: number): { width: number; height: number } {
     if (text !== undefined) {
         const mediaHeight = (media?.length ?? 0) * (PARAGRAPH_THUMB_HEIGHT + 6);
-        return { width: PARAGRAPH_WIDTH, height: paragraphLines(text) * PARAGRAPH_LINE_HEIGHT + 14 + mediaHeight };
+        const boxWidth = width ?? PARAGRAPH_WIDTH;
+        return { width: boxWidth, height: paragraphLines(text, boxWidth) * PARAGRAPH_LINE_HEIGHT + 14 + mediaHeight };
+    }
+    if (width !== undefined && depth > 0) {
+        const lines = titleLines(title, width - PADDING_X - BORDER_X);
+        const mediaHeight = media && media.length > 0 ? THUMB_HEIGHT + 6 : 0;
+        return { width, height: NODE_HEIGHT + (lines - 1) * TITLE_LINE_HEIGHT + (preview ? PREVIEW_HEIGHT : 0) + mediaHeight };
     }
     if (depth === 0) {
         // One line of semibold text in an ellipse as tall as `.mdmap-root-node`'s min-height.
@@ -176,7 +222,7 @@ function branchEdge(parent: PlainNode, node: PlainNode, color: string, facing: F
  * Height of the block a subtree needs: its children stacked with GAP_Y, or the node itself if taller.
  */
 function blockHeights(node: PlainNode, depth: number, heights: Map<string, number>): number {
-    const own = estimateSize(node.title, depth, node.preview, node.media, node.text).height;
+    const own = estimateSize(node.title, depth, node.preview, node.media, node.text, node.width).height;
     const stacked = node.children.reduce((sum, child, index) => sum + blockHeights(child, depth + 1, heights) + (index > 0 ? GAP_Y : 0), 0);
     const height = Math.max(own, stacked);
     heights.set(node.id, height);
@@ -204,7 +250,7 @@ function layoutSide(root: PlainNode, branches: Branch[], side: Side, heights: Ma
     /** Places the subtree in the block that starts at `top` and returns the node's centre y. */
     const place = (node: PlainNode, depth: number, branch: number, parent: PlainNode, top: number): number => {
         const color = nodeColor(branch, depth);
-        const size = estimateSize(node.title, depth, node.preview, node.media, node.text);
+        const size = estimateSize(node.title, depth, node.preview, node.media, node.text, node.width);
         const block = heights.get(node.id);
         let centerY = top + block / 2;
         if (node.children.length > 0) {
@@ -273,6 +319,7 @@ export function layoutTree(
     collapsed: ReadonlySet<string> = new Set(),
     options: LayoutOptions = {},
 ): { nodes: MdFlowNode[]; edges: Edge[] } {
+    whole = withWidths(whole, options.widths);
     const root = withoutCollapsed(whole, collapsed);
     const laid = layout === 'radial' ? layoutRadial(root, options) : layoutTidy(root, layout, whole, options, overrides);
     const absolute = new Map(laid.nodes.map(node => [node.id, node]));
@@ -413,7 +460,7 @@ function layoutTidy(root: PlainNode, layout: 'center' | 'right', whole: PlainNod
         if (!offset) {
             return undefined;
         }
-        const width = estimateSize(branch.node.title, 1, branch.node.preview, branch.node.media, branch.node.text).width;
+        const width = estimateSize(branch.node.title, 1, branch.node.preview, branch.node.media, branch.node.text, branch.node.width).width;
         return offset.x + width / 2 < rootSize.width / 2 ? 'left' : 'right';
     };
     const flipped = [...right.filter(branch => draggedTo(branch) === 'left'), ...left.filter(branch => draggedTo(branch) === 'right')];
@@ -464,7 +511,7 @@ function layoutRadial(root: PlainNode, options: LayoutOptions = {}): { nodes: Md
     /** `branch` is the position of the top-level branch the node belongs to. */
     const collect = (node: PlainNode, depth: number, branch: number, parent?: PlainNode) => {
         const color = depth === 0 ? '' : nodeColor(branch, depth);
-        const item: Item = { node, depth, color, parent, size: estimateSize(node.title, depth, node.preview, node.media, node.text), angle: 0 };
+        const item: Item = { node, depth, color, parent, size: estimateSize(node.title, depth, node.preview, node.media, node.text, node.width), angle: 0 };
         items.set(node.id, item);
         node.children.forEach((child, index) => collect(child, depth + 1, depth === 0 ? index : branch, node));
     };

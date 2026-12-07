@@ -130,7 +130,7 @@ export default class EditorView extends ItemView {
             return;
         }
         this.sync?.unwatch();
-        this.sync = new EditorSync(this.app, file, root => this.editor?.reload(root, this.sync.positions()), this.parseOptions());
+        this.sync = new EditorSync(this.app, file, root => this.editor?.reload(root, this.sync.positions(), false, this.sync.widths()), this.parseOptions());
         const root = await this.sync.load();
         // The note's folds, if it is open, win over the collapsed nodes saved for it.
         const saved = pathsToIds(root, this.settings.collapsed[this.filePath] ?? []);
@@ -145,13 +145,14 @@ export default class EditorView extends ItemView {
             <MapEditor
                 root={root}
                 positions={this.sync.positions()}
+                widths={this.sync.widths()}
                 view={this.settings.rememberPosition ? this.sync.view() : undefined}
                 onViewChange={view => {
                     if (this.settings.rememberPosition) {
                         void this.sync.commitView(view);
                     }
                 }}
-                onChange={(next: PlainNode, source: string, positions: Record<string, XY>) => void this.commit(next, source, positions)}
+                onChange={(next: PlainNode, source: string, positions: Record<string, XY>, widths: Record<string, number>) => void this.commit(next, source, positions, widths)}
                 onReady={handle => (this.editor = handle)}
                 resolveMedia={link => this.resolveMedia(link)}
                 renderText={(text, el) => this.renderText(text, el)}
@@ -196,7 +197,7 @@ export default class EditorView extends ItemView {
      */
     reparse() {
         if (this.sync && this.editor) {
-            this.editor.reload(this.sync.reparse(this.parseOptions()), this.sync.positions(), true);
+            this.editor.reload(this.sync.reparse(this.parseOptions()), this.sync.positions(), true, this.sync.widths());
         }
     }
 
@@ -279,9 +280,9 @@ export default class EditorView extends ItemView {
     }
 
     /** Writes the tree and shows the editor what was written (reconcile may reorder list items before headings). */
-    private async commit(next: PlainNode, source: string, positions: Record<string, XY>) {
-        if (await this.sync.commit(next, source, positions)) {
-            this.editor?.reload(this.sync.root(), this.sync.positions());
+    private async commit(next: PlainNode, source: string, positions: Record<string, XY>, widths: Record<string, number>) {
+        if (await this.sync.commit(next, source, positions, widths)) {
+            this.editor?.reload(this.sync.root(), this.sync.positions(), false, this.sync.widths());
         }
     }
 }

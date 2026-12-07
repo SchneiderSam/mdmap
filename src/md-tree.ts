@@ -28,14 +28,19 @@
  *
  *     %% mindmap-positions
  *     Heading A/Sub B: 120,-40
+ *     Heading A/Sub C: 80,30 width 220
+ *     Heading D: width 180
  *     view 312,-85
  *     %%
+ *
+ * A node the user made narrower or wider in the map has its width in pixels after its position, or alone; its
+ * title wraps to that width.
  *
  * The `view` line is the map point at the center of the view where the user
  * left the map, so the map opens there again. A node's line always has ": "
  * before its numbers and the view line never does, so a node titled "view"
- * stays a node. The block is written only while a node has a position or the
- * view has a point.
+ * stays a node. The block is written only while a node has a position or a
+ * width, or the view has a point.
  *
  * Blank lines that separate sections are stored on the node that follows
  * them (`gapBefore`), except for a parent's first child, whose gap is stored
@@ -76,6 +81,8 @@ export interface MdTree {
     root: MdNode;
     /** Dragged node positions by title path; empty means no block in the file. */
     positions: Record<string, XY>;
+    /** Widths in pixels the user gave nodes in the map, by title path. */
+    widths: Record<string, number>;
     /** Blank lines before the positions block. */
     positionsGap: number;
     /** The map point at the center of the view where the user left the map; undefined means no view line in the file. */
@@ -89,7 +96,8 @@ export interface XY {
 
 const POSITIONS_START = '%% mindmap-positions';
 const POSITIONS_END = '%%';
-const POSITION_LINE_RE = /^(.*): (-?\d+),(-?\d+)$/;
+/** A node's line: its title path, then its offset, its width or both. */
+const POSITION_LINE_RE = /^(.*): (?:(-?\d+),(-?\d+)(?: width (\d+))?|width (\d+))$/;
 const VIEW_LINE_RE = /^view (-?\d+),(-?\d+)$/;
 
 /** Engine-agnostic shape the views exchange with the editor libraries. */
@@ -109,6 +117,8 @@ export interface PlainNode {
     source?: string;
     /** Display only: the node is being edited, so the layout sizes it for its whole title or text. */
     editing?: boolean;
+    /** Display only: the width the user gave the node in the map; its title or text wraps to it. */
+    width?: number;
 }
 
 export interface ParseOptions {
@@ -146,7 +156,7 @@ function trimTrailingBlanks(lines: string[]): number {
 export function parseMarkdown(md: string, previous?: MdTree, options: ParseOptions = {}): MdTree {
     const lines = md.split('\n');
     const root: MdNode = { id: 'root', title: '', kind: 'heading', body: [], children: [] };
-    const tree: MdTree = { preamble: [], baseLevel: 1, trailingBlanks: 0, defaultGap: 0, root, positions: {}, positionsGap: 1 };
+    const tree: MdTree = { preamble: [], baseLevel: 1, trailingBlanks: 0, defaultGap: 0, root, positions: {}, widths: {}, positionsGap: 1 };
     const gapCounts = new Map<number, number>();
 
     // stack of [level, node]; the virtual root sits at level 0
@@ -221,12 +231,19 @@ function extractPositions(tree: MdTree, lines: string[]): void {
     }
     const entries = lines.slice(start + 1, lines.length - 1);
     const positions: Record<string, XY> = {};
+    const widths: Record<string, number> = {};
     let view: XY | undefined;
     for (const entry of entries) {
         const match = entry.match(POSITION_LINE_RE);
         const viewMatch = match ? null : entry.match(VIEW_LINE_RE);
         if (match) {
-            positions[match[1]] = { x: Number(match[2]), y: Number(match[3]) };
+            if (match[2] !== undefined) {
+                positions[match[1]] = { x: Number(match[2]), y: Number(match[3]) };
+            }
+            const width = match[4] ?? match[5];
+            if (width !== undefined) {
+                widths[match[1]] = Number(width);
+            }
         } else if (viewMatch) {
             view = { x: Number(viewMatch[1]), y: Number(viewMatch[2]) };
         } else {
@@ -235,6 +252,7 @@ function extractPositions(tree: MdTree, lines: string[]): void {
     }
     lines.splice(start);
     tree.positions = positions;
+    tree.widths = widths;
     tree.view = view;
     tree.positionsGap = trimTrailingBlanks(lines);
 }
@@ -512,14 +530,17 @@ function writeLines(tree: MdTree): { lines: string[]; lineOf: Map<string, number
 
     emitChildren(tree.root, tree.baseLevel, '');
     const contentEnd = out.length;
-    const paths = Object.keys(tree.positions);
+    const widths = tree.widths ?? {};
+    const paths = [...Object.keys(tree.positions), ...Object.keys(widths).filter(path => !(path in tree.positions))];
     if (paths.length > 0 || tree.view) {
         for (let i = 0; i < tree.positionsGap; i++) {
             out.push('');
         }
         out.push(POSITIONS_START);
         for (const path of paths) {
-            out.push(`${path}: ${tree.positions[path].x},${tree.positions[path].y}`);
+            const at = tree.positions[path];
+            const width = widths[path];
+            out.push(`${path}: ${[at ? `${at.x},${at.y}` : '', width !== undefined ? `width ${width}` : ''].filter(Boolean).join(' ')}`);
         }
         if (tree.view) {
             out.push(`view ${tree.view.x},${tree.view.y}`);
@@ -708,7 +729,7 @@ function indexNodes(node: MdNode, into: Map<string, MdNode>): void {
  * list item is a list item; under a heading, list items are written before
  * sub-headings.
  */
-export function reconcile(tree: MdTree, editorRoot: PlainNode, positionsById?: Record<string, XY>): MdTree {
+export function reconcile(tree: MdTree, editorRoot: PlainNode, positionsById?: Record<string, XY>, widthsById?: Record<string, number>): MdTree {
     const known = new Map<string, MdNode>();
     indexNodes(tree.root, known);
 
@@ -749,7 +770,8 @@ export function reconcile(tree: MdTree, editorRoot: PlainNode, positionsById?: R
         ? { ...tree.root, children: [rebuilt] }
         : { ...tree.root, children: rebuilt.children };
     const positions = positionsById ? positionsToPaths(editorRoot, positionsById) : tree.positions;
-    return { ...tree, root, positions };
+    const widths = widthsById ? widthsToPaths(editorRoot, widthsById) : tree.widths;
+    return { ...tree, root, positions, widths };
 }
 
 /**
@@ -841,6 +863,33 @@ export function positionsToPaths(root: PlainNode, positions: Record<string, XY>)
         const path = paths.get(id);
         if (path) {
             result[path] = { x: Math.round(positions[id].x), y: Math.round(positions[id].y) };
+        }
+    }
+    return result;
+}
+
+/** Widths keyed by node id, for the editor. Paths that match no node are dropped. */
+export function widthsToIds(root: PlainNode, widths: Record<string, number> = {}): Record<string, number> {
+    const byPath = new Map<string, string>();
+    pathsById(root).forEach((path, id) => byPath.set(path, id));
+    const result: Record<string, number> = {};
+    for (const path of Object.keys(widths)) {
+        const id = byPath.get(path);
+        if (id) {
+            result[id] = widths[path];
+        }
+    }
+    return result;
+}
+
+/** Widths keyed by title path, for the file, in whole pixels. Ids that match no node are dropped. */
+export function widthsToPaths(root: PlainNode, widths: Record<string, number>): Record<string, number> {
+    const paths = pathsById(root);
+    const result: Record<string, number> = {};
+    for (const id of Object.keys(widths)) {
+        const path = paths.get(id);
+        if (path) {
+            result[path] = Math.round(widths[id]);
         }
     }
     return result;
